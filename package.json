@@ -1,0 +1,42 @@
+{
+  "name": "@swargsoft/hyperlytics",
+  "version": "0.1.0",
+  "description": "Many writers, one reader. Encrypted one-way data channel over Autobee + libsodium.",
+  "main": "index.js",
+  "type": "module",
+  "author": "SwargSoft",
+  "license": "MIT",
+  "keywords": [
+    "hypercore",
+    "autobee",
+    "p2p",
+    "analytics",
+    "encrypted",
+    "pear",
+    "holepunch",
+    "hyperswarm"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/swargsoft/hyperlytics.git"
+  },
+  "homepage": "https://github.com/swargsoft/hyperlytics#readme",
+  "bugs": {
+    "url": "https://github.com/swargsoft/hyperlytics/issues"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "autobee": "2.2.2",
+    "b4a": "^1.9.1",
+    "bare-events": "^2.10.3",
+    "bare-fs": "^4.10.0",
+    "bare-process": "^4.5.1",
+    "compact-encoding": "^3.7.1",
+    "corestore": "^7.16.1",
+    "hyperswarm": "^4.17.2",
+    "protomux": "^3.13.1",
+    "sodium-native": "^5.2.2"
+  }
+}

@@ -1,0 +1,5 @@
+node_modules/
+example/collector-storage/
+example/collector-storage-keypair.bin
+example/writer-storage*/
+*.bin
