@@ -72,7 +72,6 @@ export async function createWriter(storagePath, { dbKey, pubkey }) {
   await db.update()
 
   if (!db.writable) {
-    console.log('writer id (give to collector):', db.local.id)
     await new Promise((resolve) => db.once('writable', resolve))
   }
 
