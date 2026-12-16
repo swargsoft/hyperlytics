@@ -1,6 +1,6 @@
 {
   "name": "@swargsoft/hyperlytics",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Many writers, one reader. Encrypted one-way data channel over Autobee + libsodium.",
   "main": "index.js",
   "type": "module",
