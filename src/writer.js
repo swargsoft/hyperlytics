@@ -19,12 +19,14 @@ export class Writer {
   get id() { return this.#db.local.id }
 
   async send(msg) {
+    const ts = new Date().toLocaleString()
     const text = typeof msg === 'string' ? msg : JSON.stringify(msg)
     const plain = b4a.from(text)
     const ciphertext = b4a.allocUnsafe(plain.length + sodium.crypto_box_SEALBYTES)
     sodium.crypto_box_seal(ciphertext, plain, this.#collectorPk)
     const key = `${this.id.slice(0, 8)}/${String(this.#counter++).padStart(6, '0')}`
     await this.#db.append(b4a.from(JSON.stringify({ key, value: b4a.toString(ciphertext, 'hex') })))
+    return ts
   }
 
   async close() {

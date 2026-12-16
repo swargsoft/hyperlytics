@@ -82,7 +82,7 @@ export async function createCollector(storagePath, { autoAuthorize = false } = {
       try { msg = JSON.parse(b4a.toString(plaintext)) }
       catch { msg = b4a.toString(plaintext) }
 
-      ref.collector.emit('message', msg, prefix)
+      ref.collector.emit('message', msg, prefix, new Date().toLocaleString())
     }
   }
 

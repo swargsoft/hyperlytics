@@ -30,8 +30,8 @@ console.log('pubkey:', collector.pubkey)
 console.log('dbKey:', collector.dbKey)
 
 // fires for every decrypted message from any writer
-collector.on('message', (msg, from) => {
-  console.log(`[${from}]`, msg)
+collector.on('message', (msg, from, ts) => {
+  console.log(`[${ts}] [${from}]`, msg)
 })
 ```
 
