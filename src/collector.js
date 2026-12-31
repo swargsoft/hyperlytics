@@ -131,9 +131,9 @@ export async function createCollector(storagePath, {
     })
   })
 
-  // Only join the swarm topic when we own the swarm.
-  // When embedded, the host app manages swarm joins.
+  // Always join the discovery key — ownsInfra only controls teardown.
   if (ownsInfra) await swarm.join(db.discoveryKey).flushed()
+  else swarm.join(db.discoveryKey)
 
   ref.collector = new Collector(pk, sk, db, swarm, ownsInfra)
   return ref.collector

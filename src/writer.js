@@ -74,7 +74,10 @@ export async function createWriter(storagePath, { dbKey, pubkey, store: hostStor
     if (channel) channel.open(db.local.id)
   })
 
-  if (ownsInfra) swarm.join(db.discoveryKey)
+  // Always join the discovery key — ownsInfra only controls teardown.
+  // When a host swarm is passed the caller may also join it, which is fine;
+  // duplicate joins on the same topic are deduplicated by Hyperswarm.
+  swarm.join(db.discoveryKey)
 
   await swarm.flush()
   await db.update()
