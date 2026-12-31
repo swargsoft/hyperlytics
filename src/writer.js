@@ -18,6 +18,13 @@ export class Writer {
   }
 
   get id() { return this.#db.local.id }
+  get writable() { return this.#db.writable }
+
+  // Resolves once the collector has authorized this writer.
+  async waitWritable() {
+    if (this.#db.writable) return
+    await new Promise((resolve) => this.#db.once('writable', resolve))
+  }
 
   async send(msg) {
     const ts = new Date().toLocaleString()
@@ -82,9 +89,7 @@ export async function createWriter(storagePath, { dbKey, pubkey, store: hostStor
   await swarm.flush()
   await db.update()
 
-  if (!db.writable) {
-    await new Promise((resolve) => db.once('writable', resolve))
-  }
-
+  // Return immediately — caller can check writer.writable or await writer.waitWritable()
+  // This avoids blocking when authorization happens out-of-band (e.g. hypersub bootstrap).
   return new Writer(db, swarm, collectorPk, ownsInfra)
 }
