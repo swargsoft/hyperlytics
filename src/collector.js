@@ -9,14 +9,15 @@ import sodium from 'sodium-native'
 import EventEmitter from 'bare-events'
 
 export class Collector extends EventEmitter {
-  #pk; #sk; #db; #swarm
+  #pk; #sk; #db; #swarm; #ownsInfra
 
-  constructor(pk, sk, db, swarm) {
+  constructor(pk, sk, db, swarm, ownsInfra) {
     super()
     this.#pk = pk
     this.#sk = sk
     this.#db = db
     this.#swarm = swarm
+    this.#ownsInfra = ownsInfra
   }
 
   get pubkey() { return b4a.toString(this.#pk, 'hex') }
@@ -27,27 +28,49 @@ export class Collector extends EventEmitter {
   }
 
   async close() {
-    await this.#swarm.destroy()
     await this.#db.close()
+    if (this.#ownsInfra) await this.#swarm.destroy()
   }
 }
 
-export async function createCollector(storagePath, { autoAuthorize = false } = {}) {
-  // ── keypair: persisted so restarts can decrypt old messages ───────────────
-  const keypairFile = `${storagePath}-keypair.bin`
+// createCollector(storagePath, opts)           — standalone, owns store + swarm
+// createCollector(storagePath, { store, swarm, pk, sk, ... }) — embedded, borrows infra
+//
+// opts.store   — existing Corestore (namespacing is done internally)
+// opts.swarm   — existing Hyperswarm
+// opts.pk      — 32-byte Buffer, box public key  (skips keypair file when provided)
+// opts.sk      — 32-byte Buffer, box secret key  (skips keypair file when provided)
+// opts.autoAuthorize — boolean (default false)
+export async function createCollector(storagePath, {
+  autoAuthorize = false,
+  store: hostStore = null,
+  swarm: hostSwarm = null,
+  pk: hostPk = null,
+  sk: hostSk = null
+} = {}) {
+  const ownsInfra = !hostSwarm
+
+  // ── keypair ───────────────────────────────────────────────────────────────
+  // If caller supplies pk+sk (e.g. seed-derived), skip the file entirely.
   const pk = b4a.allocUnsafe(sodium.crypto_box_PUBLICKEYBYTES)
   const sk = b4a.allocUnsafe(sodium.crypto_box_SECRETKEYBYTES)
 
-  if (fs.existsSync(keypairFile)) {
-    const saved = fs.readFileSync(keypairFile)
-    saved.copy(pk, 0, 0, sodium.crypto_box_PUBLICKEYBYTES)
-    saved.copy(sk, 0, sodium.crypto_box_PUBLICKEYBYTES)
+  if (hostPk && hostSk) {
+    hostPk.copy(pk)
+    hostSk.copy(sk)
   } else {
-    sodium.crypto_box_keypair(pk, sk)
-    const buf = b4a.allocUnsafe(sodium.crypto_box_PUBLICKEYBYTES + sodium.crypto_box_SECRETKEYBYTES)
-    pk.copy(buf, 0)
-    sk.copy(buf, sodium.crypto_box_PUBLICKEYBYTES)
-    fs.writeFileSync(keypairFile, buf)
+    const keypairFile = `${storagePath}-keypair.bin`
+    if (fs.existsSync(keypairFile)) {
+      const saved = fs.readFileSync(keypairFile)
+      saved.copy(pk, 0, 0, sodium.crypto_box_PUBLICKEYBYTES)
+      saved.copy(sk, 0, sodium.crypto_box_PUBLICKEYBYTES)
+    } else {
+      sodium.crypto_box_keypair(pk, sk)
+      const buf = b4a.allocUnsafe(sodium.crypto_box_PUBLICKEYBYTES + sodium.crypto_box_SECRETKEYBYTES)
+      pk.copy(buf, 0)
+      sk.copy(buf, sodium.crypto_box_PUBLICKEYBYTES)
+      fs.writeFileSync(keypairFile, buf)
+    }
   }
 
   const lastKeyPerWriter = new Map()
@@ -86,8 +109,8 @@ export async function createCollector(storagePath, { autoAuthorize = false } = {
     }
   }
 
-  const store = new Corestore(storagePath)
-  const swarm = new Hyperswarm()
+  const store = hostStore || new Corestore(storagePath)
+  const swarm = hostSwarm || new Hyperswarm()
   const db = new Autobee(store, null, { apply, update, optimistic: false })
   await db.ready()
 
@@ -107,8 +130,11 @@ export async function createCollector(storagePath, { autoAuthorize = false } = {
       if (channel) channel.open('')
     })
   })
-  await swarm.join(db.discoveryKey).flushed()
 
-  ref.collector = new Collector(pk, sk, db, swarm)
+  // Only join the swarm topic when we own the swarm.
+  // When embedded, the host app manages swarm joins.
+  if (ownsInfra) await swarm.join(db.discoveryKey).flushed()
+
+  ref.collector = new Collector(pk, sk, db, swarm, ownsInfra)
   return ref.collector
 }

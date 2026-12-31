@@ -7,13 +7,14 @@ import b4a from 'b4a'
 import sodium from 'sodium-native'
 
 export class Writer {
-  #db; #swarm; #collectorPk; #counter
+  #db; #swarm; #collectorPk; #counter; #ownsInfra
 
-  constructor(db, swarm, collectorPk) {
+  constructor(db, swarm, collectorPk, ownsInfra) {
     this.#db = db
     this.#swarm = swarm
     this.#collectorPk = collectorPk
     this.#counter = 0
+    this.#ownsInfra = ownsInfra
   }
 
   get id() { return this.#db.local.id }
@@ -30,14 +31,20 @@ export class Writer {
   }
 
   async close() {
-    await this.#swarm.destroy()
     await this.#db.close()
+    if (this.#ownsInfra) await this.#swarm.destroy()
   }
 }
 
-export async function createWriter(storagePath, { dbKey, pubkey }) {
+// createWriter(storagePath, { dbKey, pubkey })                    — standalone
+// createWriter(storagePath, { dbKey, pubkey, store, swarm })      — embedded
+//
+// opts.store  — existing Corestore
+// opts.swarm  — existing Hyperswarm
+export async function createWriter(storagePath, { dbKey, pubkey, store: hostStore = null, swarm: hostSwarm = null }) {
   if (!dbKey || !pubkey) throw new Error('dbKey and pubkey are required')
 
+  const ownsInfra = !hostSwarm
   const collectorPk = b4a.from(pubkey, 'hex')
 
   async function apply(nodes, view, host) {
@@ -52,15 +59,13 @@ export async function createWriter(storagePath, { dbKey, pubkey }) {
     }
   }
 
-  const store = new Corestore(storagePath)
-  const swarm = new Hyperswarm()
+  const store = hostStore || new Corestore(storagePath)
+  const swarm = hostSwarm || new Hyperswarm()
   const db = new Autobee(store, dbKey, { apply, optimistic: false })
   await db.ready()
 
   swarm.on('connection', (conn) => {
     db.replicate(conn)
-    // open hyperlytics-auth channel and send our writer id in the handshake
-    // collector's autoAuthorize will call addWriter on receiving it
     const mux = Protomux.from(conn)
     const channel = mux.createChannel({
       protocol: 'hyperlytics-auth',
@@ -68,7 +73,8 @@ export async function createWriter(storagePath, { dbKey, pubkey }) {
     })
     if (channel) channel.open(db.local.id)
   })
-  swarm.join(db.discoveryKey)
+
+  if (ownsInfra) swarm.join(db.discoveryKey)
 
   await swarm.flush()
   await db.update()
@@ -77,5 +83,5 @@ export async function createWriter(storagePath, { dbKey, pubkey }) {
     await new Promise((resolve) => db.once('writable', resolve))
   }
 
-  return new Writer(db, swarm, collectorPk)
+  return new Writer(db, swarm, collectorPk, ownsInfra)
 }

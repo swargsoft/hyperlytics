@@ -40,6 +40,10 @@ collector.on('message', (msg, from, ts) => {
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `autoAuthorize` | `boolean` | `false` | Automatically approve any writer that connects via protomux handshake. When `false`, call `collector.authorize(writerId)` manually. |
+| `store` | `Corestore` | `null` | Existing Corestore to use. When provided, `close()` will not close it. |
+| `swarm` | `Hyperswarm` | `null` | Existing Hyperswarm to use. When provided, `close()` will not destroy it and the caller is responsible for joining the Autobee discovery key. |
+| `pk` | `Buffer` | `null` | 32-byte box public key. When provided together with `sk`, skips the keypair file entirely (useful for seed-derived keys). |
+| `sk` | `Buffer` | `null` | 32-byte box secret key. See `pk`. |
 
 ### Methods
 
@@ -56,6 +60,33 @@ await collector.close()
 ```js
 collector.pubkey  // hex string — share with writers
 collector.dbKey   // z-base-32 string — share with writers
+```
+
+---
+
+### Embedded mode
+
+Pass an existing `Corestore` and `Hyperswarm` so hyperlytics shares connections with the rest of your app. The caller is responsible for joining the Autobee discovery key on the swarm.
+
+```js
+import Corestore from 'corestore'
+import Hyperswarm from 'hyperswarm'
+import { createCollector } from '@swargsoft/hyperlytics'
+
+const store = new Corestore('./app-data')
+const swarm = new Hyperswarm()
+swarm.on('connection', (conn) => { conn.on('error', () => {}); store.replicate(conn) })
+
+const collector = await createCollector('./app-data', { store, swarm, autoAuthorize: true })
+
+// join the Autobee discovery key yourself
+await swarm.join(collector.dbKey).flushed()
+```
+
+With seed-derived keys (no keypair file):
+
+```js
+const collector = await createCollector('./app-data', { store, swarm, pk, sk, autoAuthorize: true })
 ```
 
 ---
@@ -100,6 +131,19 @@ await writer.close()
 ```js
 writer.id  // z-base-32 writer id — give to collector for manual authorization
 ```
+
+### Embedded mode
+
+```js
+const writer = await createWriter('./app-data', {
+  dbKey,
+  pubkey,
+  store,   // existing Corestore
+  swarm    // existing Hyperswarm
+})
+```
+
+When `swarm` is provided, `close()` will not destroy it. The caller must join the Autobee discovery key on the swarm.
 
 ---
 
@@ -162,6 +206,8 @@ await writer.send({ type: 'pageview', path: '/home', ts: Date.now() })
 - The collector holds the secret key and is the only one who can decrypt
 - When `autoAuthorize: true`, writers send their id via a **protomux handshake channel** on connect — the collector calls `addWriter` automatically
 - The collector keypair is **persisted to disk** so restarts don't lose the ability to decrypt old messages
+- When `pk`/`sk` are passed directly (e.g. seed-derived), the keypair file is skipped entirely
+- When `store`/`swarm` are passed, hyperlytics does not close them on `close()` — the caller owns them
 
 ## License
 
