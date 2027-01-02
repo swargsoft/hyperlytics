@@ -25,7 +25,7 @@
     "url": "https://github.com/swargsoft/hyperlytics/issues"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "bare tests/index.js"
   },
   "dependencies": {
     "autobee": "2.2.2",
@@ -38,5 +38,9 @@
     "hyperswarm": "^4.17.2",
     "protomux": "^3.13.1",
     "sodium-native": "^5.2.2"
+  },
+  "devDependencies": {
+    "@hyperswarm/testnet": "^3.1.4",
+    "brittle": "^4.6.1"
   }
 }
